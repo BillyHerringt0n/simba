@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Симба</title>
+<style>
+  :root{--fg:#4a3b2e;--btn:#ffffffc4;--accent:#c4894f}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:var(--fg);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  body.day{background:radial-gradient(circle at 50% 45%,#f6f1e9,#cdc2b3)}
+  body.night{--fg:#f3e5d3;--btn:#ffffff1f;--accent:#d99a5c;
+    background:radial-gradient(circle at 50% 44%,#6d5545 0%,#3b2c25 42%,#17110f 100%)}
+  canvas{display:block;touch-action:none;cursor:grab}
+  header{position:fixed;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}
+  h1{margin:0;font-size:28px;letter-spacing:.04em}
+  #status{margin:6px 64px 0;font-size:16px;min-height:2.6em;line-height:1.3}
+  button{border:0;border-radius:18px;background:var(--btn);color:inherit;font:inherit;cursor:pointer;
+    box-shadow:0 2px 8px #0000001f;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:transform .12s}
+  button:active{transform:scale(.92)}
+  .corner{position:fixed;top:max(12px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;z-index:3}
+  .corner button{height:38px;min-width:38px;font-size:17px;padding:0 8px}
+  #left{left:10px} #right{right:10px}
+  #trophy{font-size:13px;font-weight:600}
+  footer{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));width:100%;text-align:center;font-size:12px;pointer-events:none}
+  #meter{width:180px;height:8px;margin:0 auto 4px;border-radius:8px;background:#0000001f;overflow:hidden}
+  #fill{height:100%;width:0;background:var(--accent);transition:width .2s}
+  #hint{opacity:.7;margin-bottom:8px}
+  nav{display:flex;justify-content:center;gap:6px;padding:0 8px}
+  nav button{flex:1;max-width:84px;padding:7px 2px;font-size:11px;pointer-events:auto}
+  nav button svg{display:block;width:24px;height:24px;margin:2px auto 3px}
+  .corner svg{width:20px;height:20px;display:block}
+  #trophy{display:flex;align-items:center;gap:5px}
+  body.day{--panel:#fffaf3e8} body.night{--panel:#2b211ce8}
+  #tray{position:fixed;left:10px;right:10px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 64px);z-index:3;padding:10px 8px;border-radius:18px;
+    background:var(--panel);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 6px 20px #0003;text-align:center}
+  #tray[hidden]{display:none}
+  #volPanel{position:fixed;right:56px;top:max(12px,env(safe-area-inset-top));height:38px;display:flex;align-items:center;gap:8px;
+    padding:0 14px 0 4px;border-radius:19px;background:var(--panel);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    box-shadow:0 4px 14px #0002;z-index:4}
+  #volPanel[hidden]{display:none}
+  #volPanel button{width:32px;height:32px;padding:0;background:none;box-shadow:none;display:grid;place-items:center}
+  #volPanel svg{width:20px;height:20px}
+  #vol{width:min(140px,34vw);accent-color:var(--accent);cursor:pointer}
+  #volNum{font-size:12px;min-width:22px;text-align:right;opacity:.75}
+  #trayTitle{font-size:13px;opacity:.7;margin-bottom:8px}
+  #chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+  .chip{padding:7px 12px;font-size:14px}
+  .chip.on{background:var(--accent);color:#fff}
+  nav button.on{background:var(--accent);color:#fff}
+  .pop{position:fixed;pointer-events:none;font-weight:600;font-size:18px;animation:up 1.3s ease-out forwards;white-space:nowrap;z-index:2}
+  @keyframes up{from{opacity:1;transform:translate(-50%,-50%)}to{opacity:0;transform:translate(-50%,-230%)}}
+  #toast{position:fixed;left:50%;top:max(118px,calc(env(safe-area-inset-top) + 104px));transform:translate(-50%,-20px);opacity:0;
+    background:var(--accent);color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;font-weight:600;white-space:nowrap;
+    transition:.35s;pointer-events:none;z-index:4;box-shadow:0 4px 14px #0003}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #sheet{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:5}
+  #sheet[hidden]{display:none}
+  .card{background:#fbf6ee;color:#4a3b2e;border-radius:20px;padding:18px 18px 14px;width:min(330px,86vw);max-height:80vh;overflow:auto}
+  .card h2{margin:0 0 4px;font-size:19px} .card p{margin:0 0 10px;font-size:13px;opacity:.7}
+  .card ul{list-style:none;margin:0 0 12px;padding:0;font-size:14px}
+  .card li{padding:6px 0;border-bottom:1px solid #0000000f}
+  .card li.lock{opacity:.45}
+  .card button{width:100%;padding:10px;background:#c4894f;color:#fff}
+</style>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><h1>Симба</h1><div id="status">Загружается…</div></header>
+<div class="corner" id="left"><button id="trophy"><i data-i="trophy"></i><span id="found">0</span></button></div>
+<div class="corner" id="right"><button id="sound" aria-label="звук"><i data-i="snd"></i></button><button id="photo" aria-label="фото"><i data-i="cam"></i></button></div>
+<div id="volPanel" hidden><button id="muteBtn" aria-label="без звука"></button><input id="vol" type="range" min="0" max="100" step="1" aria-label="громкость"><span id="volNum"></span></div>
+<div id="toast"></div>
+<div id="sheet" hidden><div class="card"><h2>Реакции Симбы</h2><p>Найди все. Симба не скажет, где искать.</p><ul id="achList"></ul><button id="closeSheet">понятно</button></div></div>
+<div id="tray" hidden><div id="trayTitle"></div><div id="chips"></div></div>
+<footer>
+  <div id="meter"><div id="fill"></div></div>
+  <div id="hint">гладь и тыкай · фон крутит кота</div>
+  <nav>
+    <button id="treat"><i data-i="fish"></i><span>вкусняшки</span></button>
+    <button id="toy"><i data-i="yarn"></i><span>игрушка</span></button>
+    <button id="box"><i data-i="box"></i><span>коробка</span></button>
+    <button id="cup"><i data-i="cup"></i><span>стакан</span></button>
+    <button id="dress"><i data-i="hanger"></i><span>наряды</span></button>
+  </nav>
+</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const params = new URLSearchParams(location.search), hour = new Date().getHours();
+const night = params.has('night') ? true : params.has('day') ? false : (hour >= 18 || hour < 7);
+document.body.classList.add(night ? 'night' : 'day');
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 1, .1, 100);
+scene.add(new THREE.HemisphereLight(night ? 0xffe2c4 : 0xffffff, night ? 0x3e3028 : 0x9a8570, night ? 1.45 : 2.0));
+const sun = new THREE.DirectionalLight(night ? 0xffc996 : 0xfff0dd, night ? 1.7 : 1.35); sun.position.set(3, 4, 5); scene.add(sun);
+const fillLight = new THREE.DirectionalLight(0xfff4e8, night ? .3 : .55); fillLight.position.set(-3, -1, 5); scene.add(fillLight);
+const rim = new THREE.DirectionalLight(night ? 0xa8c2ff : 0xffe0b8, night ? 1.8 : 1.1); rim.position.set(-2, 3, -4); scene.add(rim);
+
+const V = (x,y,z) => new THREE.Vector3(x,y,z);
+const C = hex => new THREE.Color(hex);
+const mat = color => new THREE.MeshLambertMaterial({color});
+const flat = color => new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide});
+const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+const smooth = (a,b,x) => { const k = clamp((x-a)/(b-a), 0, 1); return k*k*(3-2*k); };
+const noRay = o => { o.raycast = () => {}; return o; };
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+const ICONS = {
+  fish: '<path d="M2.5 12c3.2-5 9.5-6 13.5-1.6L21 7v10l-5-3.4C12 18 5.7 17 2.5 12z"/><circle cx="7.6" cy="11" r=".9" fill="currentColor"/>',
+  yarn: '<circle cx="11" cy="12" r="7.5"/><path d="M5 8.5c4.5-.3 8.7 2 11.4 6.4M4.3 13.2c3.4-1 7.6.2 10.4 4.5M8.3 5.2c2.5 3.2 3.4 7.6 2.6 13.6"/><path d="M17.5 17.5c1.6.6 2.8 1.8 3.5 3.5"/>',
+  laser: '<path d="M4 20 14 10"/><path d="M2.6 18.6l2.8 2.8 9.9-9.9-2.8-2.8z"/><circle cx="19" cy="5" r="2.2" fill="currentColor"/><path d="M19 9.5v1.2M14.5 5h-1.2M22.2 8.2l.8.8"/>',
+  box: '<path d="M3.5 8 12 4l8.5 4v8.5L12 20.5l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8.5"/><path d="M7.8 6 16.2 10"/>',
+  cup: '<path d="M6 3.5h12L16.4 20a1 1 0 0 1-1 .9H8.6a1 1 0 0 1-1-.9z"/><path d="M6.8 10.5c2.6 1 7.8-1 10.4 0"/>',
+  hanger: '<path d="M10 6.2a2 2 0 1 1 3 1.7c-.6.4-1 .9-1 1.6v.5"/><path d="M12 10 3.3 16.4a1 1 0 0 0 .6 1.8h16.2a1 1 0 0 0 .6-1.8z"/>',
+  trophy: '<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5v1A3 3 0 0 0 7.6 10M16.5 6h3v1a3 3 0 0 1-3.1 3M12 13.5V17M8.5 20h7M10 17h4"/>',
+  cam: '<path d="M4 8h3l1.8-2.6h6.4L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>',
+  snd: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/>',
+  mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+};
+const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+document.querySelectorAll('i[data-i]').forEach(e => e.outerHTML = icon(e.dataset.i));
+
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const hash = (x,y,z) => { const s = Math.sin(x*127.1 + y*311.7 + z*74.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x,y,z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
+  const u = smooth(0,1,x-i), v = smooth(0,1,y-j), w = smooth(0,1,z-k);
+  const a = (dy,dz) => lerp(hash(i,j+dy,k+dz), hash(i+1,j+dy,k+dz), u);
+  return lerp(lerp(a(0,0), a(1,0), v), lerp(a(0,1), a(1,1), v), w);
+}
+function radialTexture(stops) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const x = cv.getContext('2d'), g = x.createRadialGradient(64,64,0,64,64,64);
+  stops.forEach(([k,c]) => g.addColorStop(k,c));
+  x.fillStyle = g; x.fillRect(0,0,128,128);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function blob(detail, shape, paint) {
+  let g = new THREE.IcosahedronGeometry(1, detail);
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  g = mergeVertices(g);
+  const p = g.attributes.position, colors = [], v = V();
+  for (let i = 0; i < p.count; i++) {
+    const d = v.fromBufferAttribute(p, i).normalize().clone();
+    const q = shape(d.clone()); p.setXYZ(i, q.x, q.y, q.z);
+    const c = paint(d); colors.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({vertexColors:true}));
+}
+const lump = (sx,sy,sz,color,jit=.05,detail=6) => blob(detail,
+  d => d.multiplyScalar(1 + (vnoise(d.x*3+5, d.y*3, d.z*3)-.5)*jit*2).multiply(V(sx,sy,sz)),
+  () => color);
+
+/* шерсть: тонкие прядки по поверхности, цвет берётся с поверхности */
+function fur(mesh, count, opt) {
+  const g = mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, idx = g.index.array;
+  const areas = [], A = V(), B = V(), Cc = V(), tri = new THREE.Triangle(); let total = 0;
+  for (let i = 0; i < idx.length; i += 3) {
+    tri.set(A.fromBufferAttribute(pos,idx[i]), B.fromBufferAttribute(pos,idx[i+1]), Cc.fromBufferAttribute(pos,idx[i+2]));
+    total += tri.getArea(); areas.push(total);
+  }
+  const P = [], N = [], K = [];
+  for (let s = 0; s < count; s++) {
+    const r = rnd()*total; let lo = 0, hi = areas.length-1;
+    while (lo < hi) { const m = (lo+hi) >> 1; areas[m] < r ? lo = m+1 : hi = m; }
+    let u = rnd(), w = rnd(); if (u + w > 1) { u = 1-u; w = 1-w; }
+    const ids = [idx[lo*3], idx[lo*3+1], idx[lo*3+2]], bw = [1-u-w, u, w];
+    const p = V(), n = V(), c = new THREE.Color(0,0,0);
+    ids.forEach((id,k) => {
+      p.addScaledVector(V().fromBufferAttribute(pos,id), bw[k]);
+      n.addScaledVector(V().fromBufferAttribute(nor,id), bw[k]);
+      c.r += col.getX(id)*bw[k]; c.g += col.getY(id)*bw[k]; c.b += col.getZ(id)*bw[k];
+    });
+    n.normalize();
+    if (opt.skip && opt.skip(p)) continue;
+    const len = opt.len(p) * (.65 + rnd()*.7); if (len <= 0) continue;
+    const flow = opt.flow(p); flow.addScaledVector(n, -flow.dot(n)).normalize();
+    flow.add(V(rnd()-.5, rnd()-.5, rnd()-.5).multiplyScalar(.55)).normalize();
+    const side = V().crossVectors(n, flow).normalize().multiplyScalar(opt.width * (.7 + rnd()*.6));
+    const a = p.clone().add(side), b = p.clone().sub(side);
+    const tip = p.clone().addScaledVector(flow, len).addScaledVector(n, len*(opt.lift ?? .35));
+    const shade = .9 + rnd()*.2, root = c.clone().multiplyScalar(shade*.95), end = c.clone().multiplyScalar(shade*1.12);
+    for (const [q,k] of [[a,root],[b,root],[tip,end], [b,root],[a,root],[tip,end]]) {
+      P.push(q.x,q.y,q.z); N.push(n.x,n.y,n.z); K.push(k.r,k.g,k.b);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(P,3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(N,3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(K,3));
+  mesh.add(noRay(new THREE.Mesh(out, new THREE.MeshLambertMaterial({vertexColors:true}))));
+  return mesh;
+}
+const put = (parent, obj, x,y,z) => { obj.position.set(x,y,z); parent.add(obj); return obj; };
+const curve = pts => new THREE.CatmullRomCurve3(pts.map(a => V(...a)));
+const tube = (pts, r, material, seg=14) => new THREE.Mesh(new THREE.TubeGeometry(curve(pts), seg, r, 5), material);
+const zone = (obj, name) => { obj.traverse(o => o.userData.zone = name); return obj; };
+
+const gold = C('#cfa468'), goldDark = C('#98734c'), stripe = C('#4f3a2a'), pale = C('#e3c797'),
+      cream = C('#f7f0e4'), grey = C('#a89a88'), greyDark = C('#857869'), back = C('#bd9f79');
+
+const cat = new THREE.Group(); scene.add(cat);
+const pose = new THREE.Group(); cat.add(pose);
+
+/* ================= голова ================= */
+const head = new THREE.Group(); put(pose, head, 0, .05, .35);
+const headPaint = d => {
+  const ax = Math.abs(d.x), front = smooth(.1,.55,d.z);
+  const wob = (vnoise(d.x*7, d.y*7, d.z*7) - .5);
+  const c = gold.clone();
+  c.lerp(goldDark, smooth(.35,.9,d.y + wob*.3));
+  c.lerp(pale, smooth(.5,.95,ax) * (1 - smooth(.15,.65,d.y)));
+  const fh = front * smooth(.24,.46,d.y + wob*.1);
+  const l1 = 1 - Math.abs(ax - .055 - wob*.05)/.05;
+  const l2 = 1 - Math.abs(ax - .25 - (d.y-.55)*.18 - wob*.06)/.055;
+  c.lerp(stripe, clamp(Math.max(0,l1,l2) * fh * 1.7, 0, .85));
+  if (d.z > -.1) {
+    const s1 = 1 - Math.abs(d.y + .05 + (ax-.7)*.25 + wob*.05)/.05;
+    const s2 = 1 - Math.abs(d.y + .27 + (ax-.7)*.35 + wob*.05)/.045;
+    c.lerp(stripe, clamp(Math.max(0,s1,s2) * smooth(.56,.74,ax) * 1.2, 0, .6));
+  }
+  c.lerp(cream, smooth(.3,.55,-d.y + ax*.08 + wob*.12) * smooth(-.15,.4,d.z));
+  c.multiplyScalar(.95 + vnoise(d.x*16, d.y*16, d.z*16)*.1);
+  return c;
+};
+const skull = blob(24, v => {
+  const q = v.clone();
+  q.x *= 1.14 + .17 * Math.exp(-((v.y+.38)**2) / .13);
+  q.y *= v.y > 0 ? .9 : .96;
+  q.z *= v.z > 0 ? .84 : .92;
+  return q.multiplyScalar(1 + (vnoise(v.x*2.5, v.y*2.5, v.z*2.5)-.5)*.04);
+}, headPaint);
+head.add(skull); zone(skull, 'head');
+scene.updateMatrixWorld(true);
+const ray = new THREE.Raycaster();
+const surf = (x,y) => {
+  ray.set(V(x,y,6).add(head.position), V(0,0,-1));
+  const h = ray.intersectObject(skull, false)[0];
+  return h ? h.point.z - head.position.z : .6;
+};
+const noseAt = V(0, -.27, surf(0,-.27));
+const EX = .45, EY = .07;
+fur(skull, 11000, {
+  width: .017, lift: .28,
+  skip: p => p.z > 0 && (Math.hypot(Math.abs(p.x)-EX, p.y-EY) < .27 || (Math.abs(p.x) < .17 && p.y > -.4 && p.y < -.17)),
+  len: p => {
+    const face = Math.hypot(p.x*.8, p.y+.15);
+    const edge = smooth(.5,1.25,face), side = smooth(.7,1.2,Math.abs(p.x)) * smooth(.4,-.4,p.y);
+    return .055 + edge*.12 + side*.16 + smooth(-.55,-.9,p.y)*.1;
+  },
+  flow: p => V(p.x - noseAt.x, p.y - noseAt.y - .08 - smooth(-.4,-.8,p.y)*.5, -.25)
+});
+
+const faceFur = (m, len, n=700) => fur(m, n, {width:.011, len:() => len, flow:p => V(p.x*2, p.y - .15, -.1), lift:.4});
+for (const s of [-1,1]) {
+  const pad = faceFur(lump(.255,.19,.17,cream,.03), .06);
+  put(head, pad, s*.185, -.44, surf(s*.185,-.44) - .06); zone(pad,'chin');
+}
+const chin = faceFur(lump(.23,.13,.14,cream,.05), .09, 600);
+put(head, chin, 0, -.66, surf(0,-.64) - .06); zone(chin, 'chin');
+const bridge = faceFur(lump(.13,.25,.09,C('#a87a4d'),.03), .035, 350);
+put(head, bridge, 0, -.04, surf(0,-.05) - .06); bridge.rotation.x = -.15; zone(bridge,'head');
+
+/* нос */
+const nose = new THREE.Group();
+const nz = noseAt.z + .12;
+put(head, nose, 0, -.27, nz - .05);
+const ns = new THREE.Shape();
+ns.moveTo(-.12,.04); ns.quadraticCurveTo(-.1,.085,-.03,.075); ns.quadraticCurveTo(0,.068,.03,.075);
+ns.quadraticCurveTo(.1,.085,.12,.04); ns.quadraticCurveTo(.07,-.03,.018,-.085); ns.lineTo(-.018,-.085); ns.quadraticCurveTo(-.07,-.03,-.12,.04);
+nose.add(new THREE.Mesh(new THREE.ExtrudeGeometry(ns,{depth:.05,bevelEnabled:true,bevelSize:.014,bevelThickness:.03,bevelSegments:3}), mat('#bd7b70')));
+const dark = flat('#4a2f24');
+for (const s of [-1,1]) { const n = put(nose, new THREE.Mesh(new THREE.CircleGeometry(.022,10), dark), s*.052, .012, .082); n.scale.set(1,.55,1); n.rotation.z = s*.6; }
+const noseHit = put(nose, new THREE.Mesh(new THREE.SphereGeometry(.17,8,6), flat('#000')), 0, 0, .08);
+noseHit.visible = false;
+zone(nose, 'nose');
+
+/* рот: недовольная линия и раскрывающаяся пасть */
+const mouth = new THREE.Group(); head.add(mouth);
+mouth.add(tube([[0,-.35,nz],[0,-.48,nz+.01]], .011, dark));
+for (const s of [-1,1]) mouth.add(tube([[0,-.48,nz+.01],[s*.11,-.5,nz+.005],[s*.23,-.6,nz-.09]], .013, dark));
+const tongue = put(head, lump(.07,.05,.04,C('#d9838a'),0,4), 0, -.55, nz-.02); tongue.visible = false;
+const maw = new THREE.Group(); put(head, maw, 0, -.575, nz + .005); maw.visible = false;
+{
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(.11, 28), flat('#4b1d22')); hole.scale.x = 1.2; maw.add(hole);
+  const tg = put(maw, new THREE.Mesh(new THREE.CircleGeometry(.075, 20), flat('#de848c')), 0, -.055, .004); tg.scale.y = .55;
+  for (const s of [-1,1]) { const f = put(maw, new THREE.Mesh(new THREE.ConeGeometry(.02,.06,6), flat('#fffaf0')), s*.08, .07, .006); f.rotation.z = Math.PI; }
+}
+
+/* усы */
+const whisk = noRay(new THREE.Group()); head.add(whisk);
+const whiskMat = new THREE.MeshBasicMaterial({color:'#fffaf0', transparent:true, opacity:.9});
+for (const s of [-1,1]) for (let i = 0; i < 9; i++) {
+  const y = -.36 - i*.027, len = 1.45 - Math.abs(i-4)*.1 + rnd()*.15;
+  whisk.add(noRay(tube([[s*(.2+(i%3)*.05), y, nz-.03],
+    [s*(.25+len*.55), y + .09 - i*.036, nz-.02],
+    [s*(.25+len), y - .02 - i*.083, nz-.35]], .0034, whiskMat, 18)));
+}
+
+/* глаза */
+function irisTexture() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const x = cv.getContext('2d');
+  const g = x.createRadialGradient(128,140,20, 128,128,128);
+  g.addColorStop(0,'#6f8f5c'); g.addColorStop(.45,'#9db07d'); g.addColorStop(.75,'#cbcba0'); g.addColorStop(1,'#8d8a5e');
+  x.fillStyle = g; x.beginPath(); x.arc(128,128,128,0,7); x.fill();
+  for (let i = 0; i < 160; i++) {
+    const a = rnd()*6.283, r0 = 40 + rnd()*40, r1 = r0 + 20 + rnd()*45;
+    x.strokeStyle = rnd() > .5 ? '#e6e8bd55' : '#4f6a3f40'; x.lineWidth = 1 + rnd()*2;
+    x.beginPath(); x.moveTo(128+Math.cos(a)*r0, 128+Math.sin(a)*r0); x.lineTo(128+Math.cos(a)*r1, 128+Math.sin(a)*r1); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const iris = irisTexture(), R = .215, eyes = [];
+for (const s of [-1,1]) {
+  const eye = new THREE.Group();
+  let ez = 0;
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
+    const dx = i/4*.24, dy = j/4*.24;
+    if (Math.hypot(dx,dy) <= .245) ez = Math.max(ez, surf(s*EX+dx, EY+dy) + dx*Math.tan(s*.27));
+  }
+  put(head, eye, s*EX, EY, ez + .008);
+  eye.rotation.y = s*.27; eye.scale.setScalar(1.12); zone(eye,'head');
+  const disc = (r, material, z, x=0, y=0) => put(eye, new THREE.Mesh(new THREE.CircleGeometry(r,32), material), x, y, z);
+  const rimDisc = disc(R, flat('#1f130d'), 0); rimDisc.scale.y = .96;
+  disc(.18, new THREE.MeshBasicMaterial({map:iris}), .006);
+  const pupil = disc(.105, flat('#0b0806'), .012, -s*.006, -.008);
+  disc(.036, flat('#ffffff'), .018, -.06, .035);
+  disc(.014, flat('#ffffff'), .018, .055, -.06);
+  const lid = put(eye, new THREE.Mesh(new THREE.BufferGeometry(), mat('#b98c58')), 0, 0, .028);
+  const edge = put(eye, new THREE.Mesh(new THREE.BufferGeometry(), flat('#2e1d14')), 0, 0, .032);
+  const happy = tube([[-.19,-.04,0],[0,.065,.01],[.19,-.04,0]], .024, flat('#3a2418'));
+  put(eye, happy, 0, 0, .05); happy.visible = false;
+  const browM = fur(lump(.27,.055,.05,C('#b0834f'),.1,5), 380, {width:.011, len:() => .09, flow:() => V(s,.25,0), lift:.5});
+  const brow = put(eye, browM, s*.02, .23, -.01);
+  eyes.push({s, eye, pupil, lid, edge, happy, brow});
+}
+function setLids(h, k, closed) {
+  for (const e of eyes) {
+    const top = [], bot = [], low = [], r = R*1.06;
+    for (let i = 0; i <= 28; i++) {
+      const x = -r + 2*r*i/28, t = Math.sqrt(Math.max(0, r*r - x*x));
+      const b = clamp(h + e.s*k*x - .35*x*x, -t, t);
+      top.push(new THREE.Vector2(x,t)); bot.push(new THREE.Vector2(x,b));
+      low.push(new THREE.Vector2(x, Math.max(-t, b - .025)));
+    }
+    const make = (a,b) => new THREE.ShapeGeometry(new THREE.Shape([...a, ...[...b].reverse()]));
+    e.lid.geometry.dispose(); e.lid.geometry = make(top,bot);
+    e.edge.geometry.dispose(); e.edge.geometry = make(bot,low);
+    e.edge.visible = !closed; e.happy.visible = closed;
+    e.lid.material.color.set(closed ? '#cb9f66' : '#a87d4e');
+    e.brow.rotation.z = e.s * k * .8;
+    e.brow.position.y = closed ? .24 : .2 + h*.35;
+  }
+}
+
+/* уши */
+const ears = [];
+for (const s of [-1,1]) {
+  const ear = new THREE.Group(); put(head, ear, s*.85, .6, .02);
+  const part = (w,h,depth,color,tip) => blob(8, d => {
+    const t = (d.y+1)/2, k = Math.pow(1-t, .75)*1.25;
+    return V(d.x*w*k, (t-.35)*h, d.z*depth*k);
+  }, d => color.clone().lerp(tip, smooth(.55,.95,d.y)));
+  const outer = part(.36,.66,.15,goldDark,C('#3c2a1d'));
+  fur(outer, 500, {width:.012, len:() => .075, flow:() => V(0,1,-.2), lift:.4});
+  put(ear, outer, 0, .1, 0);
+  put(ear, part(.24,.46,.07,C('#dcbca4'),C('#b99078')), 0, .07, .13);
+  const hair = flat('#f6ecd9');
+  for (let i = 0; i < 16; i++) {
+    const x = -s*(.17 - i*.016), y = -.08 + rnd()*.1;
+    ear.add(noRay(tube([[x,y,.2],[x - s*(.02+rnd()*.1), y+.17,.24],[x - s*(.08+rnd()*.28), y+.2+rnd()*.2,.2]], .0035, hair, 8)));
+  }
+  put(ear, noRay(new THREE.Mesh(new THREE.ConeGeometry(.032,.2,4), mat('#33231a'))), 0, .55, 0);
+  ear.rotation.set(-.05, s*.2, -s*.48); zone(ear,'ear');
+  ears.push({ear, s, z: -s*.48});
+}
+
+/* ================= стриженое тело ================= */
+const body = new THREE.Group(); pose.add(body);
+const coat = d => {
+  const c = grey.clone();
+  c.lerp(back, smooth(.0,.85,d.y - d.z*.4));
+  c.lerp(greyDark, smooth(.48,.75, vnoise(d.x*2.6+3, d.y*3.4, d.z*2.6)));
+  c.multiplyScalar(.95 + vnoise(d.x*14, d.y*14, d.z*14)*.1);
+  return c;
+};
+const velvet = (m, n, flow=() => V(0,-1,-.2), len=.065) => fur(m, n, {width:.012, len:() => len, flow, lift:.3});
+const torso = velvet(blob(18, v => {
+  const w = 1 + .22 * smooth(-.2,.9,-v.y);
+  return v.multiply(V(.9*w, 1.2, .93*w));
+}, coat), 5500);
+put(body, torso, 0, -1.55, -.28); zone(torso,'body');
+for (const s of [-1,1]) {
+  const hip = velvet(blob(10, v => v.multiply(V(.5,.64,.8)), coat), 1400);
+  put(body, hip, s*.76, -2.2, -.15); hip.rotation.z = s*.18; zone(hip,'body');
+}
+const paws = [];
+for (const s of [-1,1]) {
+  const arm = new THREE.Group(); put(body, arm, s*.33, -1.35, .4);
+  const leg = velvet(blob(10, v => { const w = .24 + .05*v.y; return v.multiply(V(w,.8,w)); }, coat), 900);
+  put(arm, leg, 0, -.6, .15); leg.rotation.x = -.1; zone(leg,'body');
+  const paw = fur(lump(.29,.19,.37,C('#dfc7a0'),.05,8), 900, {width:.012, len:() => .085, flow:() => V(0,-.3,1), lift:.35});
+  put(arm, paw, s*.03, -1.31, .38);
+  for (const t of [-1,1]) paw.add(noRay(tube([[t*.09,-.02,.425],[t*.095,.11,.37]], .009, dark)));
+  zone(paw,'paw');
+  paws.push({arm, s, swipe:0, reach:0});
+}
+const ruff = fur(lump(.6,.46,.38,C('#e6d3b1'),.12,10), 2600, {width:.016, len:() => .24, flow:p => V(p.x*.7, -1, 0), lift:.25});
+put(body, ruff, 0, -.9, .24); zone(ruff,'chin');
+
+const tail = new THREE.Group(); put(body, tail, .65, -2.45, -.85);
+const path = curve([[0,0,0],[.7,-.1,.2],[1.02,-.2,.95],[.85,-.22,1.55],[.5,-.2,1.82]]);
+for (let i = 0; i <= 14; i++) {
+  const t = i/14, p = path.getPoint(t), tg = path.getTangent(t), end = smooth(.65,.9,t);
+  const r = .17 + end*.07 - smooth(.92,1,t)*.07;
+  const seg = lump(r, r*.95, r*1.35, grey.clone().lerp(C('#b3905f'), end), .08, 5);
+  seg.lookAt(tg);
+  fur(seg, 170, {width:.012, len:() => .07 + end*.2, flow:() => V(0,0,1), lift:.3});
+  put(tail, seg, p.x, p.y, p.z);
+}
+zone(tail,'tail');
+
+/* плед и тени */
+const rug = fur(blob(16, d => d.multiply(V(2.15,.3,1.9)).multiplyScalar(1+(vnoise(d.x*4,d.y*4,d.z*4)-.5)*.09),
+  () => night ? C('#e6dccb') : C('#efe9dc')),
+  5000, {width:.022, len:() => .08, flow:p => V(hash(p.x,p.z,1)-.5, 0, hash(p.z,p.x,2)-.5), lift:.9});
+put(cat, rug, 0, -3.02, .2);
+const shadowTex = radialTexture([[0,'rgba(40,25,15,.55)'],[.55,'rgba(40,25,15,.25)'],[1,'rgba(40,25,15,0)']]);
+const shadow = (w,d,op) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), new THREE.MeshBasicMaterial({map:shadowTex, transparent:true, opacity:op, depthWrite:false})); m.rotation.x = -Math.PI/2; return noRay(m); };
+put(cat, shadow(3.1,2.6,.9), 0, -2.7, -.1);
+put(cat, shadow(6,4.6,night ? .9 : .6), 0, -3.33, .2);
+
+/* ================= наряды ================= */
+const outfits = {};
+const group = parent => { const g = new THREE.Group(); g.visible = false; parent.add(g); return g; };
+const red = new THREE.MeshLambertMaterial({color:'#b8392f', side:THREE.DoubleSide}), white = mat('#f7f3ea'), green = mat('#3f6b4a');
+outfits.hat = group(head);
+{
+  const h = new THREE.Group(); put(outfits.hat, h, .08, .86, .02); h.rotation.z = -.16;
+  const cone = new THREE.ConeGeometry(.5, 1, 28, 16, true), p = cone.attributes.position;
+  for (let i = 0; i < p.count; i++) { const k = p.getY(i) + .5; p.setXYZ(i, p.getX(i) + k*k*.45, p.getY(i) - k*k*k*.22, p.getZ(i)); }
+  cone.computeVertexNormals();
+  put(h, new THREE.Mesh(cone, red), 0, .45, 0);
+  put(h, new THREE.Mesh(new THREE.TorusGeometry(.5,.11,10,32), white), 0, -.04, 0).rotation.x = Math.PI/2;
+  put(h, lump(.15,.15,.15,C('#f7f3ea'),.12,5), .46, .73, 0);
+}
+outfits.scarf = group(body);
+{
+  const ring = put(outfits.scarf, new THREE.Mesh(new THREE.TorusGeometry(.66,.15,12,40), green), 0, -.99, .14);
+  ring.rotation.x = Math.PI/2 + .18; ring.scale.y = 1.05;
+  const end = put(outfits.scarf, new THREE.Mesh(new THREE.BoxGeometry(.32,.85,.12), green), .32, -1.45, .93);
+  end.rotation.set(-.12, 0, .12);
+  for (const y of [-.2,-.32]) put(end, new THREE.Mesh(new THREE.BoxGeometry(.33,.05,.13), white), 0, y, 0);
+}
+outfits.bow = group(body);
+{
+  const b = new THREE.Group(); put(outfits.bow, b, 0, -1.13, .86);
+  for (const s of [-1,1]) { const w = put(b, new THREE.Mesh(new THREE.ConeGeometry(.24,.42,4), mat('#7c2436')), s*.22, 0, 0); w.rotation.z = s*Math.PI/2; w.scale.z = .45; }
+  put(b, new THREE.Mesh(new THREE.SphereGeometry(.1,12,10), mat('#5e1a29')), 0, 0, .04);
+}
+outfits.crown = group(head);
+{
+  const c = new THREE.Group(); put(outfits.crown, c, 0, .9, .02); c.rotation.z = -.08;
+  const goldM = new THREE.MeshLambertMaterial({color:'#e2b44a', emissive:'#5a3c06', side:THREE.DoubleSide});
+  put(c, new THREE.Mesh(new THREE.CylinderGeometry(.42,.45,.26,24,1,true), goldM), 0, 0, 0);
+  for (let i = 0; i < 7; i++) {
+    const a = i/7*Math.PI*2, sp = put(c, new THREE.Mesh(new THREE.ConeGeometry(.08,.26,4), goldM), Math.sin(a)*.42, .25, Math.cos(a)*.42);
+    put(sp, new THREE.Mesh(new THREE.SphereGeometry(.035,8,6), mat(i%2 ? '#c2283a' : '#2d6fbf')), 0, .15, 0);
+  }
+}
+outfits.glasses = group(head);
+{
+  const lensM = new THREE.MeshBasicMaterial({color:'#17161b'}), frameM = flat('#0b0b0e');
+  const shine = new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:.3});
+  const zE = eyes[0].eye.position.z + .085;
+  for (const e of eyes) {
+    const g = new THREE.Group(); g.position.set(e.eye.position.x, e.eye.position.y + .02, e.eye.position.z + .085);
+    g.rotation.y = e.s*.27; outfits.glasses.add(g);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(.3, 36), lensM); lens.scale.set(1.12, .8, 1); g.add(lens);
+    const rimR = put(g, new THREE.Mesh(new THREE.RingGeometry(.3, .34, 36), frameM), 0, 0, .002); rimR.scale.set(1.12, .8, 1);
+    const sh = put(g, new THREE.Mesh(new THREE.PlaneGeometry(.05, .3), shine), -.12, .02, .004); sh.rotation.z = -.6;
+    outfits.glasses.add(tube([[e.s*.78, EY + .1, zE - .05], [e.s*1.0, EY + .14, -.1], [e.s*1.08, EY + .1, -.35]], .02, frameM, 8));
+  }
+  outfits.glasses.add(tube([[-.12, EY + .1, zE], [0, EY + .15, zE + .02], [.12, EY + .1, zE]], .022, frameM, 8));
+}
+outfits.antlers = group(head);
+{
+  const brown = mat('#7b5233');
+  for (const s of [-1,1]) {
+    outfits.antlers.add(tube([[s*.38,.74,-.05],[s*.52,1.12,-.05],[s*.72,1.42,-.1],[s*.78,1.68,-.12]], .05, brown, 16));
+    outfits.antlers.add(tube([[s*.56,1.2,-.06],[s*.4,1.44,-.06],[s*.34,1.6,-.06]], .038, brown, 10));
+    outfits.antlers.add(tube([[s*.74,1.48,-.1],[s*.96,1.6,-.1],[s*1.04,1.74,-.1]], .032, brown, 10));
+  }
+  put(outfits.antlers, new THREE.Mesh(new THREE.SphereGeometry(.1,16,12), new THREE.MeshLambertMaterial({color:'#d8282c', emissive:'#5a0a0a'})), 0, -.25, nz + .05);
+}
+outfits.phones = group(head);
+{
+  const darkM = mat('#2c2c33'), coral = mat('#e46a5a');
+  put(outfits.phones, new THREE.Mesh(new THREE.TorusGeometry(1.34,.06,10,48,Math.PI), darkM), 0, .02, -.12);
+  for (const s of [-1,1]) {
+    put(outfits.phones, new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.2,28), coral), s*1.36, .02, -.08).rotation.z = Math.PI/2;
+    put(outfits.phones, new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.08,28), darkM), s*1.23, .02, -.08).rotation.z = Math.PI/2;
+  }
+}
+outfits.beret = group(head);
+{
+  put(outfits.beret, lump(.8,.2,.74,C('#7d1f2b'),.03,8), -.1, .9, -.05).rotation.z = .22;
+  put(outfits.beret, new THREE.Mesh(new THREE.CylinderGeometry(.02,.03,.12,8), mat('#5d1520')), -.17, 1.12, -.05);
+}
+outfits.collar = group(body);
+{
+  const ring = put(outfits.collar, new THREE.Mesh(new THREE.TorusGeometry(.63,.06,10,40), mat('#2f6fb5')), 0, -1.02, .14);
+  ring.rotation.x = Math.PI/2 + .2;
+  const bell = put(outfits.collar, new THREE.Mesh(new THREE.SphereGeometry(.11,16,12), new THREE.MeshLambertMaterial({color:'#e3b54a', emissive:'#4a3005'})), 0, -1.2, .8);
+  put(bell, new THREE.Mesh(new THREE.BoxGeometry(.13,.016,.02), flat('#3a2a10')), 0, -.02, .105);
+}
+const looks = [
+  {name:'без всего', on:[], text:'Симба снова в чём мама родила.'},
+  {name:'шапка', on:['hat'], text:'Шапка. Симба это не выбирал.'},
+  {name:'шарф', on:['scarf'], text:'Тепло. Но он не признается.'},
+  {name:'к зиме', on:['hat','scarf'], text:'К зиме готов. К людям нет.'},
+  {name:'очки', on:['glasses'], text:'Слишком крут для этого дома.'},
+  {name:'олень', on:['antlers'], text:'Олень. Временно. Под протестом.'},
+  {name:'наушники', on:['phones'], text:'Не слышу тебя. Специально.'},
+  {name:'художник', on:['beret','scarf'], text:'Художник. Рисует презрение.'},
+  {name:'колокольчик', on:['collar'], text:'Колокольчик. Теперь слышно, где он злится.'},
+  {name:'бабочка', on:['bow'], text:'Деловой Симба. Совещание окончено.'},
+  {name:'агент', on:['glasses','bow'], text:'Агент Симба. Задание: игнорировать.'},
+  {name:'диджей', on:['phones','glasses'], text:'Диджей Симба. Играет только тишину.'},
+];
+const crownLook = {name:'корона', on:['crown'], text:'Король. Очевидно.'};
+let lookNo = 0;
+const seenLooks = new Set([0]);
+
+/* ================= вещи: рыбка, перо, лазер, коробка, стакан ================= */
+const foods = {};
+const foodGroup = id => { const g = new THREE.Group(); g.visible = false; scene.add(g); foods[id] = g; return g; };
+{
+  const fish = foodGroup('fish'), f = mat('#e8935a');
+  put(fish, new THREE.Mesh(new THREE.SphereGeometry(.2,16,10), f), 0,0,0).scale.set(1.5,.8,.55);
+  const t = put(fish, new THREE.Mesh(new THREE.ConeGeometry(.17,.22,4), f), -.37, 0, 0); t.rotation.z = -Math.PI/2; t.scale.z = .3;
+  put(fish, new THREE.Mesh(new THREE.SphereGeometry(.025,8,8), flat('#1c120c')), .17, .035, .105);
+
+  const sh = foodGroup('shrimp'), pink = mat('#f08a6a'), arc = [];
+  for (let i = 0; i <= 12; i++) { const a = -.4 + i/12*3.7; arc.push([Math.cos(a)*.17, Math.sin(a)*.17, 0]); }
+  sh.add(tube(arc, .068, pink, 28));
+  for (let i = 1; i < 7; i++) { const a = -.4 + i/7*3.7; put(sh, new THREE.Mesh(new THREE.SphereGeometry(.071,10,6), mat('#f6ab8f')), Math.cos(a)*.17, Math.sin(a)*.17, 0).scale.set(.35,1,1); }
+  for (const z of [-.04,.04]) { const c = put(sh, new THREE.Mesh(new THREE.ConeGeometry(.07,.17,4), mat('#e2735a')), .2, -.13, z); c.rotation.z = -2.3; c.scale.z = .4; }
+  put(sh, new THREE.Mesh(new THREE.SphereGeometry(.018,8,6), flat('#1c120c')), -.17, -.02, .06);
+
+  const ch = foodGroup('chicken');
+  put(ch, lump(.24,.17,.17,C('#b8692f'),.08,5), -.08, 0, 0);
+  put(ch, new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.24,10), mat('#f4ecdc')), .22, 0, 0).rotation.z = Math.PI/2;
+  for (const s of [-1,1]) put(ch, new THREE.Mesh(new THREE.SphereGeometry(.045,10,8), mat('#f4ecdc')), .34, s*.035, 0);
+
+  const st = foodGroup('stick');
+  put(st, new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.5,12), mat('#a8432f')), 0,0,0).rotation.z = Math.PI/2;
+  for (const x of [-.15,0,.15]) put(st, new THREE.Mesh(new THREE.CylinderGeometry(.054,.054,.035,12), mat('#d9a066')), x,0,0).rotation.z = Math.PI/2;
+
+  const sa = foodGroup('sausage');
+  put(sa, new THREE.Mesh(new THREE.CapsuleGeometry(.085,.34,6,14), mat('#c7735f')), 0,0,0).rotation.z = Math.PI/2;
+  for (const x of [-.1,.02,.14]) put(sa, new THREE.Mesh(new THREE.BoxGeometry(.014,.09,.02), flat('#8e4a3a')), x, .03, .08).rotation.z = .3;
+
+  const nip = foodGroup('catnip'), leafS = new THREE.Shape();
+  leafS.moveTo(0,0); leafS.quadraticCurveTo(.13,.1,0,.3); leafS.quadraticCurveTo(-.13,.1,0,0);
+  const leafG = new THREE.ShapeGeometry(leafS), leafM = new THREE.MeshLambertMaterial({color:'#5fae5a', side:THREE.DoubleSide});
+  [-.75,0,.75].forEach(a => { const l = new THREE.Mesh(leafG, leafM); l.rotation.z = a; nip.add(l); });
+  nip.add(tube([[0,0,0],[0,-.18,0]], .014, mat('#4b8a46')));
+
+  const cu = foodGroup('cucumber');
+  put(cu, new THREE.Mesh(new THREE.CapsuleGeometry(.1,.46,6,14), mat('#3f7d3a')), 0,0,0).rotation.z = Math.PI/2;
+  for (let i = 0; i < 16; i++) put(cu, new THREE.Mesh(new THREE.SphereGeometry(.015,6,5), mat('#8fc47a')), (Math.random()-.5)*.52, (Math.random()-.5)*.1, .09);
+}
+const toy = new THREE.Group(); toy.visible = false; scene.add(toy);
+['#d8556b','#e9a23b','#4f9d9a','#8a63b8','#d8556b'].forEach((c,i) => {
+  const f = new THREE.Mesh(new THREE.SphereGeometry(.2,10,8), mat(c));
+  f.scale.set(.3,1,.12); f.rotation.z = (i-2)*.55; f.position.set((i-2)*.09, -.14 + Math.abs(i-2)*.015, 0); toy.add(f);
+});
+toy.add(new THREE.Mesh(new THREE.SphereGeometry(.075,10,8), mat('#7a5a3c')));
+const string = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0,0,0),V(0,1,0)]), new THREE.LineBasicMaterial({color: night ? '#d8c6b0' : '#6d5846'}));
+string.visible = false; string.frustumCulled = false; scene.add(string);
+const toyAt = V(1.2, -1.2, 2), toyPos = toyAt.clone(), toyVel = V(0,0,0);
+
+const laser = new THREE.Group(); laser.visible = false; scene.add(laser);
+{
+  const glowT = radialTexture([[0,'rgba(255,60,50,1)'],[.25,'rgba(255,40,40,.55)'],[1,'rgba(255,0,0,0)']]);
+  const coreT = radialTexture([[0,'rgba(255,255,255,1)'],[.35,'rgba(255,120,110,1)'],[1,'rgba(255,0,0,0)']]);
+  const g = new THREE.Sprite(new THREE.SpriteMaterial({map:glowT, depthWrite:false})); g.scale.setScalar(.55); laser.add(g);
+  const c = new THREE.Sprite(new THREE.SpriteMaterial({map:coreT, depthWrite:false})); c.scale.setScalar(.14); laser.add(c);
+}
+const laserAt = V(1, -2.7, 1.8), floorPlane = new THREE.Plane(V(0,1,0), 2.6), wallPlane = new THREE.Plane(V(0,0,1), 1.4);
+const toyPlane = new THREE.Plane(V(0,0,1), -2);
+
+const box = new THREE.Group(); box.visible = false; cat.add(box);
+{
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 190;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#c79a62'; x.fillRect(0,0,512,190);
+  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(90,60,30,${Math.random()*.08})`; x.fillRect(Math.random()*512, Math.random()*190, 2, 2); }
+  x.fillStyle = '#d9b98a'; x.fillRect(226,0,60,190);
+  x.fillStyle = '#5a3d22'; x.font = 'bold 40px system-ui, sans-serif'; x.textAlign = 'center';
+  x.fillText('НЕ КАНТОВАТЬ', 256, 82); x.font = 'bold 26px system-ui, sans-serif'; x.fillText('↑↑  внутри кот  ↑↑', 256, 130);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const card = mat('#c79a62'), front = new THREE.MeshLambertMaterial({map:tex});
+  const W = 3.0, D = 2.7, H = 1.05, y0 = -2.74, zc = .15;
+  put(box, new THREE.Mesh(new THREE.BoxGeometry(W,H,.05), [card,card,card,card,front,card]), 0, y0+H/2, zc+D/2);
+  put(box, new THREE.Mesh(new THREE.BoxGeometry(W,H,.05), card), 0, y0+H/2, zc-D/2);
+  for (const s of [-1,1]) put(box, new THREE.Mesh(new THREE.BoxGeometry(.05,H,D), card), s*W/2, y0+H/2, zc);
+  for (const s of [-1,1]) {
+    const pf = put(box, new THREE.Group(), 0, y0+H, zc+s*D/2); pf.rotation.x = s*.55;
+    put(pf, new THREE.Mesh(new THREE.BoxGeometry(W,.04,.6), card), 0, 0, s*.3);
+    const ps = put(box, new THREE.Group(), s*W/2, y0+H, zc); ps.rotation.z = -s*.6;
+    put(ps, new THREE.Mesh(new THREE.BoxGeometry(.55,.04,D*.96), card), s*.27, 0, 0);
+  }
+  zone(box, 'box');
+}
+
+const cup = new THREE.Group(); cup.visible = false; cat.add(cup);
+{
+  put(cup, new THREE.Mesh(new THREE.CylinderGeometry(.17,.14,.44,24,1,true),
+    new THREE.MeshLambertMaterial({color:'#e8f4fa', transparent:true, opacity:.35, side:THREE.DoubleSide, depthWrite:false})), 0, 0, 0);
+  put(cup, new THREE.Mesh(new THREE.CylinderGeometry(.155,.135,.28,24),
+    new THREE.MeshLambertMaterial({color:'#8cc4e0', transparent:true, opacity:.6})), 0, -.07, 0);
+  put(cup, new THREE.Mesh(new THREE.TorusGeometry(.17,.01,6,28), new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:.7})), 0, .22, 0).rotation.x = Math.PI/2;
+}
+
+/* снег ночью, пылинки днём */
+const motes = (() => {
+  const n = night ? 150 : 70, pos = new Float32Array(n*3), sp = [];
+  for (let i = 0; i < n; i++) { pos.set([(Math.random()-.5)*13, Math.random()*10-6, -1.8 - Math.random()*6], i*3); sp.push(.25 + Math.random()*.45); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const m = new THREE.PointsMaterial({map: radialTexture([[0,'rgba(255,255,255,1)'],[.4,'rgba(255,255,255,.6)'],[1,'rgba(255,255,255,0)']]),
+    size: night ? .17 : .08, transparent:true, opacity: night ? .8 : .55, depthWrite:false, color: night ? '#ffffff' : '#fff0c8'});
+  const p = noRay(new THREE.Points(g, m)); p.userData.sp = sp; scene.add(p); return p;
+})();
+
+/* ================= звук ================= */
+let audio, master, fx, purrGain, soundOn = true;
+/* мурчание: импульсы ~25 в секунду возбуждают два резонанса (грудь и горло);
+   на вдохе выше и тише, на выдохе ниже и громче */
+function purrBuffer() {
+  const sr = audio.sampleRate, plan = [];
+  for (let i = 0; i < 4; i++) plan.push(
+    {dur:1.05 + Math.random()*.2, rate:26 + Math.random()*2, amp:.5, f1:150, f2:430},
+    {gap:.07 + Math.random()*.05},
+    {dur:1.4 + Math.random()*.25, rate:22 + Math.random()*1.5, amp:1, f1:108, f2:330},
+    {gap:.12 + Math.random()*.06});
+  const total = plan.reduce((a,p) => a + (p.gap || p.dur), 0), N = Math.ceil(total*sr);
+  const exc = new Float32Array(N), F1 = new Float32Array(N), F2 = new Float32Array(N), br = new Float32Array(N);
+  let t0 = 0, lastF1 = 120, lastF2 = 360;
+  for (const p of plan) {
+    const s0 = Math.floor(t0*sr);
+    if (p.gap) { const n = Math.floor(p.gap*sr); for (let i = 0; i < n && s0+i < N; i++) { F1[s0+i] = lastF1; F2[s0+i] = lastF2; } t0 += p.gap; continue; }
+    for (let t = 0; t < p.dur;) {
+      const k = t/p.dur, env = Math.pow(Math.sin(Math.PI*clamp(k,.02,.98)), .6) * p.amp * (.8 + Math.random()*.4);
+      const st = Math.floor((t0+t)*sr), n = Math.floor(.024*sr);
+      for (let i = 0; i < n && st+i < N; i++) {
+        const x = i/sr, e = (1 - Math.exp(-x/.0012)) * Math.exp(-x/.0055);
+        exc[st+i] += env * e * (Math.random()*2 - 1);
+      }
+      t += (1/p.rate) * (.95 + Math.random()*.1);
+    }
+    const n = Math.floor(p.dur*sr);
+    for (let i = 0; i < n && s0+i < N; i++) {
+      F1[s0+i] = p.f1 * (1 + .04*Math.sin(i/sr*3)); F2[s0+i] = p.f2;
+      br[s0+i] = p.amp * Math.sin(Math.PI*i/n);
+    }
+    lastF1 = p.f1; lastF2 = p.f2; t0 += p.dur;
+  }
+  const Y = new Float32Array(N), Z = new Float32Array(N), B = new Float32Array(N);
+  const r1 = Math.exp(-Math.PI*60/sr), r2 = Math.exp(-Math.PI*170/sr);
+  let a1 = 0, a2 = 0, b1 = 0, b2 = 0, lp = 0;
+  for (let i = 0; i < N; i++) {
+    const y = exc[i] + 2*r1*Math.cos(6.2832*F1[i]/sr)*a1 - r1*r1*a2; a2 = a1; a1 = y; Y[i] = y;
+    const z = exc[i] + 2*r2*Math.cos(6.2832*F2[i]/sr)*b1 - r2*r2*b2; b2 = b1; b1 = z; Z[i] = z;
+    lp += .03*((Math.random()*2-1) - lp); B[i] = lp*br[i];
+  }
+  const peak = a => { let p = 1e-9; for (const v of a) p = Math.max(p, Math.abs(v)); return p; };
+  const pY = peak(Y), pZ = peak(Z), pE = peak(exc), pB = peak(B);
+  const buf = audio.createBuffer(1, N, sr), out = buf.getChannelData(0);
+  for (let i = 0; i < N; i++) out[i] = Y[i]/pY*.8 + Z[i]/pZ*.3 + exc[i]/pE*.1 + B[i]/pB*.12;
+  const pO = peak(out); for (let i = 0; i < N; i++) out[i] *= .92/pO;
+  return buf;
+}
+function initAudio() {
+  if (audio) { audio.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  audio = new AC();
+  const comp = audio.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+  master = audio.createGain(); master.gain.value = soundOn ? (volume/100)**2 : 0; master.connect(comp).connect(audio.destination);
+  const sr = audio.sampleRate, ir = audio.createBuffer(2, Math.floor(sr*.7), sr);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * Math.exp(-i/sr/.13); }
+  const conv = audio.createConvolver(); conv.buffer = ir;
+  const wet = audio.createGain(); wet.gain.value = .22;
+  fx = audio.createGain(); fx.connect(master); fx.connect(conv); conv.connect(wet).connect(master);
+  const src = audio.createBufferSource(); src.buffer = purrBuffer(); src.loop = true;
+  const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300;
+  const warm = audio.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 160; warm.gain.value = 4;
+  purrGain = audio.createGain(); purrGain.gain.value = 0;
+  src.connect(warm).connect(lp).connect(purrGain).connect(master); src.start();
+  buildVoices();
+  loadSamples(src);
+}
+function noiseHit(dur, freq, q, vol, when=0, type='bandpass') {
+  if (!audio) return;
+  const n = Math.ceil(dur*audio.sampleRate), b = audio.createBuffer(1,n,audio.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random()*2-1) * Math.min(1, i/(n*.08)) * Math.pow(1-i/n, 1.6);
+  const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  s.buffer = b; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+  s.connect(f).connect(g).connect(fx); s.start(audio.currentTime + when);
+}
+function tone(freq, dur, vol, when=0, f2) {
+  if (!audio) return;
+  const now = audio.currentTime + when + .01, o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.setValueAtTime(freq, now); if (f2) o.frequency.exponentialRampToValueAtTime(f2, now+dur);
+  g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol, now+.005); g.gain.exponentialRampToValueAtTime(.0001, now+dur);
+  o.connect(g).connect(fx); o.start(now); o.stop(now+dur+.02);
+}
+/* голос: пила через три форманты, гласные меняются по ходу («м-и-а-у») */
+function voice({f0, vowels, dur, gain=.5, vib=9, rough=0, when=0, breath=.15}) {
+  if (!audio) return;
+  const now = audio.currentTime + .02 + when, end = now + dur;
+  const o = audio.createOscillator(); o.type = 'sawtooth';
+  f0.forEach(([k,f],i) => i ? o.frequency.linearRampToValueAtTime(f, now+k*dur) : o.frequency.setValueAtTime(f, now));
+  const lfo = audio.createOscillator(), lg = audio.createGain();
+  lfo.frequency.value = 5 + Math.random()*2; lg.gain.value = vib; lfo.connect(lg).connect(o.frequency);
+  const env = audio.createGain();
+  env.gain.setValueAtTime(0, now);
+  env.gain.linearRampToValueAtTime(gain, now + Math.min(.08, dur*.2));
+  env.gain.setValueAtTime(gain, now + dur*.7);
+  env.gain.linearRampToValueAtTime(0, end);
+  o.connect(env); let src = env;
+  if (rough) {
+    const am = audio.createGain(); am.gain.value = 1 - rough;
+    const r = audio.createOscillator(), rg = audio.createGain(); r.type = 'triangle'; r.frequency.value = 27; rg.gain.value = rough;
+    r.connect(rg).connect(am.gain); env.connect(am); src = am; r.start(now); r.stop(end+.05);
+  }
+  const out = audio.createGain(); out.gain.value = 2.8; out.connect(fx);
+  [[1,7],[.6,9],[.25,11]].forEach(([g,q], i) => {
+    const bp = audio.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+    vowels.forEach(([k,...F], j) => { const f = i < 2 ? F[i] : 3100; j ? bp.frequency.linearRampToValueAtTime(f, now+k*dur) : bp.frequency.setValueAtTime(f, now); });
+    const gg = audio.createGain(); gg.gain.value = g; src.connect(bp).connect(gg).connect(out);
+  });
+  if (breath) noiseHit(dur, 2600, .7, breath*gain, when);
+  o.start(now); lfo.start(now); o.stop(end+.05); lfo.stop(end+.05);
+}
+/* голос кота: гармоники голосовых связок, окрашенные формантами короткого кошачьего тракта.
+   Начало «м» почти закрыто (гудит в нос), потом пасть открывается на «я-а» и закрывается на «у» */
+const VOICES = {};
+function vocal({dur, f0, F, am=0, breath=.05, rough=0, nasal=.12}) {
+  const sr = audio.sampleRate, N = Math.ceil(dur*sr);
+  const buf = audio.createBuffer(1, N, sr), out = buf.getChannelData(0);
+  const at = (track, k) => {
+    let i = 0; while (i < track.length - 2 && track[i+1][0] < k) i++;
+    const a = track[i], b = track[i+1], u = smooth(a[0], b[0], k);
+    return a.slice(1).map((v,j) => v + (b[j+1] - v)*u);
+  };
+  const H = 16, amps = new Float32Array(H+1), G = [1, .45, .12], BW = [420, 520, 700];
+  const vib = 5.5 + Math.random();
+  let ph = 0, lp1 = 0, lp2 = 0, soft = 0, peak = 1e-9, f = 500;
+  for (let i = 0; i < N; i++) {
+    const k = i/N, time = i/sr;
+    if (i % 32 === 0) {
+      f = at(f0, k)[0];
+      const Fs = at(F, k), open = nasal ? smooth(0, nasal, k) : 1;
+      for (let h = 1; h <= H; h++) {
+        const fh = f*h; if (fh > 4200) { amps[h] = 0; continue; }
+        let e = 0; for (let j = 0; j < 3; j++) e += G[j] / (1 + ((fh - Fs[j])/(BW[j]/2))**2);
+        const nas = 1 / (1 + ((fh - 330)/170)**2);
+        amps[h] = lerp(nas, e, open) * Math.pow(h, -1.25);
+      }
+    }
+    ph += f * (1 + .012*Math.sin(2*Math.PI*vib*time) + .006*Math.sin(2*Math.PI*2.3*time)) / sr;
+    let v = 0; for (let h = 1; h <= H; h++) if (amps[h] > .003) v += amps[h]*Math.sin(2*Math.PI*h*ph);
+    if (rough) v *= 1 - rough*.25*(1 + Math.sin(Math.PI*ph));
+    if (am) v *= 1 - am*Math.pow(.5 + .5*Math.sin(2*Math.PI*26*time), 2);
+    const n = Math.random()*2 - 1; lp1 += .5*(n - lp1); lp2 += .08*(n - lp2);
+    v += (lp1 - lp2) * breath * .35;
+    soft += .35*(v - soft);
+    out[i] = soft * smooth(0, .1, k) * (1 - smooth(.68, 1, k));
+    peak = Math.max(peak, Math.abs(out[i]));
+  }
+  for (let i = 0; i < N; i++) out[i] *= .9/peak;
+  return buf;
+}
+function buildVoices() {
+  const mk = (n, o) => VOICES[n] = vocal(o);
+  mk('mya', {dur:.42, f0:[[0,600],[.35,800],[1,620]], F:[[0,900,2200,3800],[.4,1450,2500,4000],[1,1250,2250,3800]], nasal:.2});
+  mk('meow', {dur:.85, f0:[[0,520],[.25,740],[.6,690],[1,460]], F:[[0,900,2000,3600],[.2,1150,2700,4000],[.5,1550,2500,4000],[.85,1000,1700,3500],[1,800,1500,3300]], nasal:.14, rough:.15});
+  mk('meowLow', {dur:1.0, f0:[[0,430],[.3,610],[.65,560],[1,380]], F:[[0,850,1900,3500],[.25,1300,2400,3900],[.55,1500,2300,3900],[.9,950,1600,3400],[1,800,1450,3300]], nasal:.12, rough:.4, breath:.08});
+  mk('trill', {dur:.48, f0:[[0,470],[1,720]], F:[[0,700,1800,3400],[1,950,2100,3600]], am:.9, nasal:.6, breath:.03});
+  mk('yawn', {dur:1.5, f0:[[0,380],[.3,560],[.7,430],[1,290]], F:[[0,900,1900,3500],[.35,1600,2400,3900],[1,900,1600,3300]], breath:.35, rough:.1, nasal:.05});
+  mk('squeak', {dur:.22, f0:[[0,1100],[1,1500]], F:[[0,1600,3000,4200],[1,1700,3200,4300]], nasal:0, breath:.02});
+}
+function playBuf(name, rate, vol = .5, when = 0) {
+  const b = VOICES[name]; if (!b) return;
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = b; src.playbackRate.value = rate ?? (.94 + Math.random()*.12); g.gain.value = vol;
+  const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000; lp.Q.value = .5;
+  src.connect(lp).connect(g).connect(master); src.start(audio.currentTime + .01 + when);
+}
+/* настоящие записи кота (Wikimedia Commons, общественное достояние / CC0); синтез остаётся запасным вариантом */
+const SAMPLES = {}, MEOWS = Array.from({length:10}, (_, i) => 'meow' + (i+1)), SHORT = ['meow5','meow8','meow10'];
+async function loadSamples(synthPurr) {
+  await Promise.all(['purr','growl',...MEOWS].map(async n => {
+    try { const r = await fetch(`sounds/${n}.mp3`); if (r.ok) SAMPLES[n] = await audio.decodeAudioData(await r.arrayBuffer()); } catch {}
+  }));
+  if (SAMPLES.purr) {
+    const p = audio.createBufferSource(), g = audio.createGain();
+    p.buffer = SAMPLES.purr; p.loop = true; p.loopStart = .03; p.loopEnd = SAMPLES.purr.duration - .05;
+    g.gain.value = 1.2; p.connect(g).connect(purrGain); p.start();
+    synthPurr.stop();
+  }
+}
+function playSample(name, rate = 1, vol = .9) {
+  const b = SAMPLES[name]; if (!b) return false;
+  const s = audio.createBufferSource(), g = audio.createGain();
+  s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(master); s.start();
+  return true;
+}
+const SND = {
+  meow: () => playSample(pick(MEOWS), .96 + Math.random()*.08) || playBuf(Math.random() < .5 ? 'meow' : 'meowLow'),
+  mya: () => playSample(pick(SHORT), 1.05 + Math.random()*.06) || playBuf('mya'),
+  trill: () => playSample(pick(SHORT), 1.15, .45) || playBuf('trill'),
+  yawn: () => { noiseHit(1.3, 500, .6, .35, 0, 'lowpass'); noiseHit(.9, 1200, .7, .08, .2); },
+  sniff: () => { for (let i = 0; i < 3; i++) noiseHit(.06, 3200, 1.2, .35, i*.13); },
+  bell: () => { tone(2900, .5, .07); tone(4350, .6, .05, .02); tone(3400, .35, .04, .07); },
+  hiss: () => { if (!playSample('growl', 1, .9)) { noiseHit(.12, 2200, .8, .4); noiseHit(.9, 5200, .5, .5, .03); } },
+  sneeze: () => { voice({dur:.1, gain:.3, f0:[[0,900],[1,1000]], vowels:[[0,400,2500],[1,400,2500]], breath:0}); noiseHit(.22, 3300, .6, .55, .09); },
+  crunch: () => { for (let i = 0; i < 7; i++) noiseHit(.05, 1300 + Math.random()*1700, 2, .5, i*.19 + Math.random()*.05); },
+  /* стакан: глухой удар о пол, звонкий разлом, разлетающиеся осколки и плеск воды */
+  crash: () => {
+    tone(170, .14, .5, 0, 70);
+    noiseHit(.035, 4200, .5, .9);
+    for (let i = 0; i < 18; i++) tone(2200 + Math.random()*6500, .06 + Math.random()*.35, .05, Math.random()*.025);
+    for (let i = 0; i < 11; i++) {
+      const at = .07 + Math.pow(Math.random(), 1.4)*.75, f = 3000 + Math.random()*4200, v = .07*(1 - at);
+      tone(f, .09 + Math.random()*.08, v, at); tone(f*2.76, .05, v*.5, at);
+    }
+    noiseHit(.35, 700, .8, .35, .015, 'lowpass');
+    noiseHit(.25, 1800, 1.2, .12, .06);
+  },
+  box: () => { noiseHit(.14, 160, 1, 1.3, 0, 'lowpass'); noiseHit(.35, 1600, .6, .3, .04); },
+  thump: () => noiseHit(.09, 220, 1, 1, 0, 'lowpass'),
+  shutter: () => { noiseHit(.04, 3500, 1.5, .4); noiseHit(.05, 2500, 1.5, .35, .09); },
+  ding: () => { tone(988, .5, .1); tone(1319, .8, .09, .1); },
+};
+const play = name => { if (audio && soundOn && volume > 0) SND[name](); };
+const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+const soundBtn = document.getElementById('sound');
+const volPanel = document.getElementById('volPanel'), volEl = document.getElementById('vol'), muteBtn = document.getElementById('muteBtn'), volNum = document.getElementById('volNum');
+let volume = 80;
+try { const v = localStorage.getItem('simba-vol'); if (v !== null) volume = +v; } catch {}
+function applyVol() {
+  const on = soundOn && volume > 0;
+  if (master) master.gain.setTargetAtTime(on ? (volume/100)**2 : 0, audio.currentTime, .03);
+  soundBtn.innerHTML = muteBtn.innerHTML = icon(on ? 'snd' : 'mute');
+  volEl.value = volume; volNum.textContent = soundOn ? volume : 0;
+  volEl.style.opacity = soundOn ? 1 : .45;
+}
+soundBtn.onclick = () => { initAudio(); volPanel.hidden = !volPanel.hidden; };
+muteBtn.onclick = () => { soundOn = !soundOn; if (soundOn && volume === 0) volume = 50; applyVol(); };
+volEl.oninput = () => {
+  initAudio(); volume = +volEl.value; soundOn = true; applyVol();
+  try { localStorage.setItem('simba-vol', volume); } catch {}
+};
+applyVol();
+
+/* ================= коллекция реакций ================= */
+const ACH = [
+  ['purr','Довести до мурчания','долго и нежно'], ['chin','Подбородок','там, где особенно приятно'],
+  ['nose','Апчхи','бип'], ['tail','Хвост','не стоит'], ['paw','Дай лапу','настойчивость'],
+  ['ear','Ухо','чуткое место'], ['meow','Мяу','просто тапни по голове'], ['treat','Вкусняшка','угости'],
+  ['allTreats','Дегустатор','попробовать всю еду'], ['catnip','Мята','особая травка'], ['cucumber','Огурец','зачем ты так'],
+  ['feather','Охотник','поймать перо 5 раз'], ['laser','Красная точка','лазер'],
+  ['box','Если влезает…','коробка'], ['cup','Законы физики','стакан'], ['wake','Разбудить','не дай поспать'],
+  ['yawn','Зевок','просто подожди'], ['outfit','Модный показ','примерить 8 нарядов'], ['photo','На память','сфотографировать'],
+];
+let found = new Set();
+try { found = new Set(JSON.parse(localStorage.getItem('simba-found') || '[]')); } catch {}
+const foundEl = document.getElementById('found'), toastEl = document.getElementById('toast');
+let toastTimer;
+const allFound = () => ACH.every(([id]) => found.has(id));
+function renderFound() { foundEl.textContent = `${found.size}/${ACH.length}`; }
+function toast(text) { toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600); }
+function unlock(id) {
+  if (found.has(id)) return;
+  found.add(id); try { localStorage.setItem('simba-found', JSON.stringify([...found])); } catch {}
+  renderFound(); play('ding'); buzz(30);
+  const a = ACH.find(x => x[0] === id);
+  toast(`Новая реакция: ${a[1]} · ${found.size}/${ACH.length}`);
+  if (allFound()) setTimeout(() => {
+    looks.push(crownLook); toast('Всё найдено. Открыта корона');
+    speak('Симба признаёт тебя. Немного.', 5); play('trill');
+  }, 2800);
+}
+if (allFound()) looks.push(crownLook);
+renderFound();
+const sheet = document.getElementById('sheet');
+document.getElementById('trophy').onclick = () => {
+  document.getElementById('achList').innerHTML = ACH.map(([id,name,hint]) =>
+    found.has(id) ? `<li>✓ ${name}</li>` : `<li class="lock">??? · ${hint}</li>`).join('');
+  sheet.hidden = false;
+};
+sheet.onclick = e => { if (e.target === sheet || e.target.id === 'closeSheet') sheet.hidden = true; };
+
+/* ================= состояние ================= */
+const statusEl = document.getElementById('status'), fill = document.getElementById('fill');
+const clock = new THREE.Clock();
+let t = 0, mood = 0, petting = 0, petZone = '', wasHappy = -99, lastTouch = 0, asleep = false;
+let say = {text:'', until:0}, startle = 0, grumpy = 0, thrash = 0, eating = -1, wide = 0, earFlick = [0,0];
+let treats = 0, treatReset = 0, foodKind = null, food = null, nipT = -1, jumpT = -1, cukeT = -1, nextSpark = 0, caught = 0, toyKind = 0, pawTaps = 0, noseTaps = 0, pounces = 0;
+let yawnT = -1, meowT = -1, inBox = false, boxT = -1, cupT = -1, cupPushed = false, cupCrash = 0, wiggleUntil = 0;
+let idleLook = new THREE.Vector2(), idleLookUntil = 0, nextIdle = 6, nextBuzz = 0, introT = 0;
+const cupVel = V(), eatenKinds = new Set();
+const speak = (text, sec=2.8) => say = {text, until:t + sec};
+function pop(text, x, y) {
+  const w = document.createElement('div'); w.className = 'pop'; w.textContent = text;
+  w.style.left = x + 'px'; w.style.top = y + 'px';
+  document.body.append(w); setTimeout(() => w.remove(), 1300);
+}
+function touched() {
+  lastTouch = t;
+  if (asleep) { asleep = false; startle = 1; wide = 1.2; play('mya'); speak(pick(['Кто разрешил будить?','Я не спал. Я наблюдал.','Сон был важный. Был.'])); unlock('wake'); }
+}
+const startYawn = () => { if (yawnT < 0) { yawnT = 0; play('yawn'); } };
+function meow(text) { meowT = 0; play(Math.random() < .5 ? 'meow' : 'mya'); if (text) speak(text); unlock('meow'); }
+function tailRage(e) {
+  if (thrash > .4) return;
+  mood = Math.max(0, mood - 45); grumpy = 2.5; thrash = 2; play('hiss'); buzz([40,30,40]); speak(pick(['Хвост. Не. Трогать.','Это был последний раз. Наверное.','Хвост — частная собственность.']));
+  if (e) pop('пшш!', e.clientX, e.clientY); unlock('tail');
+}
+function tap(z, e) {
+  if (z === 'nose') {
+    startle = 1; grumpy = 1.6; mood = Math.max(0, mood - 20); play('sneeze'); pop('апчхи!', e.clientX, e.clientY); buzz(25);
+    speak(['Это было лишнее.','Опять нос?!','Всё. Я записываю.','Нос не кнопка.'][Math.min(noseTaps++, 3)]); unlock('nose');
+  } else if (z === 'tail') tailRage(e);
+  else if (z === 'paw') {
+    const p = paws[e.clientX < innerWidth/2 ? 0 : 1]; pawTaps++; p.reach = 0;
+    if (pawTaps % 3 === 0) { p.swipe = 1.6; speak('Ладно. Держи лапу. Один раз.'); mood = Math.min(100, mood+10); play('trill'); unlock('paw'); }
+    else { p.swipe = .35; speak(pick(['Лапу не дам.','Нет.','Лапы на балансе у Симбы.'])); }
+  } else if (z === 'ear') { earFlick[e.clientX < innerWidth/2 ? 0 : 1] = 1; speak(pick(['Ухо занято.','Ухо слышит. Ухо осуждает.'])); unlock('ear'); }
+  else if (z === 'box') speak(pick(['Это его коробка.','Коробка занята.','Руки от коробки.']));
+  else if (z === 'head' && !asleep) { mood = Math.min(100, mood+3); meow(pick(['Мяу. (Это значит «отстань».)','Мрняу.','Мя. Коротко и по делу.','Мяу. Перевод: «ещё раз и всё».'])); }
+  else { mood = Math.min(100, mood+6); petting = .5; petZone = z; }
+}
+
+/* ================= управление ================= */
+const el = renderer.domElement, mouse = new THREE.Vector2(), look = new THREE.Vector2();
+let mode = null, px = 0, py = 0, travel = 0, downZone = '', yaw = -.12, lastWord = 0, lastLook = -99, chinSaid = -99;
+function hit(e) {
+  mouse.set(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2);
+  ray.setFromCamera(mouse, camera);
+  const h = ray.intersectObjects(inBox ? [pose, box] : [pose], true).find(i => i.object.userData.zone);
+  if (!h) return '';
+  const n = ray.intersectObject(noseHit, false)[0];
+  if (n && n.distance < h.distance + .25) return 'nose';
+  const z = h.object.userData.zone;
+  return z === 'head' && head.worldToLocal(h.point.clone()).y < -.42 ? 'chin' : z;
+}
+function aim() {
+  const p = V();
+  if (toyKind === 1) { if (ray.ray.intersectPlane(toyPlane, p)) toyAt.copy(p); return; }
+  if (ray.ray.intersectPlane(floorPlane, p) && p.z > -1.4 && p.z < 4.2) laserAt.copy(p);
+  else if (ray.ray.intersectPlane(wallPlane, p)) laserAt.copy(p);
+}
+el.addEventListener('pointerdown', e => {
+  initAudio(); el.setPointerCapture?.(e.pointerId); touched();
+  if (trayKind) closeTray();
+  volPanel.hidden = true;
+  const z = hit(e); look.copy(mouse); lastLook = t;
+  px = e.clientX; py = e.clientY; travel = 0; downZone = z;
+  if (toyKind) { mode = 'toy'; aim(); }
+  else mode = z ? 'pet' : 'turn';
+});
+el.addEventListener('pointermove', e => {
+  const z = hit(e); look.copy(mouse); lastLook = t;
+  if (toyKind) { aim(); return; }
+  if (!mode) { el.style.cursor = z ? 'pointer' : 'grab'; return; }
+  const dx = e.clientX - px, dy = e.clientY - py, d = Math.hypot(dx,dy); px = e.clientX; py = e.clientY; travel += d;
+  if (mode === 'turn') { yaw = clamp(yaw + dx*.008, -1.5, 1.5); return; }
+  if (!z || travel < 8 || z === 'box') return;
+  touched();
+  if (z === 'tail') return tailRage(e);
+  if (grumpy > 0) return;
+  const bonus = z === 'chin' ? 2.1 : z === 'paw' ? .3 : z === 'body' ? .75 : 1;
+  const was = petZone; petZone = z;
+  mood = Math.min(100, mood + Math.min(d,40) * .035 * bonus); petting = .5;
+  if (z === 'chin' && was !== 'chin' && mood < 80 && t - chinSaid > 6) { chinSaid = t; speak('О. Подбородок. Вот тут да.', 2); unlock('chin'); }
+  if (mood > 30 && t - lastWord > .6) { lastWord = t; pop(mood > 85 ? 'мрррр' : 'мрр', e.clientX, e.clientY); }
+});
+el.addEventListener('pointerup', e => { if (mode === 'pet' && travel < 8 && downZone) tap(downZone, e); mode = null; });
+el.addEventListener('pointercancel', () => mode = null);
+
+const btn = id => document.getElementById(id);
+const toyBtn = btn('toy');
+function setToy(k) {
+  toyKind = k; toy.visible = string.visible = k === 1; laser.visible = k === 2;
+  toyBtn.classList.toggle('on', k > 0);
+  toyBtn.innerHTML = icon(k === 2 ? 'laser' : 'yarn') + `<span>${['игрушка','перо','лазер'][k]}</span>`;
+  if (k === 1) { toyAt.set(1.25,-1.0,2); toyPos.copy(toyAt); speak('Води пальцем. Он сделает вид, что не охотится.', 3.5); }
+  if (k === 2) { laserAt.set(.9,-2.7,2); speak('Красная точка. Симба теряет достоинство.', 3.5); }
+}
+const TREATS = [
+  {id:'fish', name:'рыбка', mood:28, lines:['Это не взятка. Но принято.','Рыбка. Симба делает вид, что не рад.']},
+  {id:'shrimp', name:'креветка', mood:32, lines:['Креветка. Ладно, ты прощён. Частично.','Хрум. Он моргнул. Это почти «спасибо».']},
+  {id:'chicken', name:'курочка', mood:35, lines:['Курочка. Симба на секунду забыл, что злится.','Он ел так, будто это была его идея.']},
+  {id:'stick', name:'палочка', mood:22, lines:['Палочка. Съедена с презрением.','Хрусть. Презрение уменьшилось на 3%.']},
+  {id:'sausage', name:'сосиска', mood:30, lines:['Сосиска. Симба не спрашивает, откуда.','Сосиска исчезла. Свидетелей нет.']},
+  {id:'catnip', name:'мята', special:'nip'},
+  {id:'cucumber', name:'огурец', special:'cuke'},
+];
+function feed(T) {
+  initAudio(); touched();
+  if (eating >= 0 || nipT >= 0) return;
+  if (toyKind) setToy(0);
+  if (T.special !== 'cuke') {
+    if (treats >= 6) { treatReset ||= t + 25; speak('Вкусняшки кончились. Симба это запомнил.', 3.5); return; }
+    treats++;
+  }
+  for (const k in foods) foods[k].visible = false;
+  foodKind = T; food = foods[T.id]; food.visible = true; food.scale.setScalar(1); food.rotation.set(0,0,0); eating = 0;
+}
+const tray = btn('tray'), chips = btn('chips');
+let trayKind = '';
+function closeTray() { trayKind = ''; tray.hidden = true; btn('treat').classList.remove('on'); btn('dress').classList.remove('on'); }
+function openTray(kind) {
+  initAudio(); touched();
+  if (trayKind === kind) return closeTray();
+  trayKind = kind; tray.hidden = false;
+  btn('trayTitle').textContent = kind === 'treat' ? 'Чем угостить?' : 'Что надеть?';
+  const items = kind === 'treat' ? TREATS.map(T => [T.name, () => feed(T), false])
+    : looks.map((L,i) => [L.name, () => wear(i), i === lookNo]);
+  chips.innerHTML = '';
+  for (const [name, fn, on] of items) {
+    const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = name;
+    b.onclick = () => { fn(); if (kind === 'dress') { chips.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); b.classList.add('on'); } };
+    chips.append(b);
+  }
+  btn('treat').classList.toggle('on', kind === 'treat'); btn('dress').classList.toggle('on', kind === 'dress');
+}
+function wear(i) {
+  lookNo = i; seenLooks.add(i);
+  for (const k in outfits) outfits[k].visible = looks[i].on.includes(k);
+  grumpy = looks[i] === crownLook ? 0 : 1; speak(looks[i].text);
+  if (looks[i].on.includes('collar')) play('bell');
+  if (seenLooks.size >= 8) unlock('outfit');
+}
+btn('treat').onclick = () => openTray('treat');
+toyBtn.onclick = () => { initAudio(); touched(); setToy((toyKind + 1) % 3); };
+btn('box').onclick = () => {
+  initAudio(); touched(); inBox = !inBox; boxT = 0; play('box'); btn('box').classList.toggle('on', inBox);
+  if (inBox) { box.visible = true; mood = Math.min(100, mood + 15); setTimeout(() => play('trill'), 450); speak('Если влезает — сидит.'); unlock('box'); }
+  else speak('Вышел. Коробка всё равно его.');
+};
+btn('cup').onclick = () => {
+  initAudio(); touched();
+  if (cupT >= 0) return;
+  if (toyKind) setToy(0);
+  if (inBox) btn('box').onclick();
+  cup.visible = true; cup.position.set(1.05, -2.5, 1.35); cup.rotation.set(0,0,0);
+  cupT = 0; cupPushed = false; cupCrash = 0; cupVel.set(0,0,0);
+  speak('Ты поставил стакан. Симба смотрит тебе в глаза.', 1.5);
+};
+btn('dress').onclick = () => openTray('dress');
+btn('photo').onclick = async () => {
+  initAudio(); touched(); play('shutter'); buzz(20);
+  renderer.render(scene, camera);
+  const W = el.width, H = el.height, cv = document.createElement('canvas');
+  const cw = Math.min(W, H*.8), ch = cw*1.25;
+  cv.width = cw; cv.height = ch;
+  const x = cv.getContext('2d');
+  const g = x.createRadialGradient(cw/2,ch*.45,0, cw/2,ch/2,ch*.7);
+  (night ? [[0,'#6d5545'],[.5,'#3b2c25'],[1,'#17110f']] : [[0,'#f6f1e9'],[1,'#cdc2b3']]).forEach(([k,c]) => g.addColorStop(k,c));
+  x.fillStyle = g; x.fillRect(0,0,cw,ch);
+  const a = V(0,1.8,.4).project(camera), b = V(0,-3.35,1.2).project(camera);
+  const top = (1-a.y)/2*H, h = (1-b.y)/2*H - top, k = ch*.86/h;
+  x.drawImage(el, cw/2 - W*k/2, ch*.025 - top*k, W*k, H*k);
+  x.fillStyle = night ? '#f3e5d3' : '#4a3b2e'; x.textAlign = 'center'; x.font = `600 ${cw*.048}px system-ui, sans-serif`;
+  const cap = inBox ? 'Симба. В коробке. Неприкосновенен' : asleep ? 'Симба. Спит. Не будить'
+    : looks[lookNo] === crownLook ? 'Его величество Симба' : mood > 85 ? 'Симба. Доволен (редкий кадр)' : 'Симба. Недоволен';
+  x.fillText(cap, cw/2, ch*.955);
+  const blob_ = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const file = new File([blob_], 'simba.png', {type:'image/png'});
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({files:[file]})) {
+    try { await navigator.share({files:[file]}); } catch {}
+  } else {
+    const a_ = document.createElement('a'); a_.href = URL.createObjectURL(blob_); a_.download = 'simba.png'; a_.click();
+    setTimeout(() => URL.revokeObjectURL(a_.href), 5000);
+  }
+  speak('Снято. Попробуйте только выложить.'); unlock('photo');
+};
+
+let baseDist = 10;
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth/innerHeight;
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  baseDist = Math.max(3.6/tan, 2.15/(tan*camera.aspect)) + 1.0;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+/* ================= жизнь ================= */
+let nextBlink = 3, lidKey = '', lidH = .07, lidK = .46, dip = 0, nextSwipe = 0, nextZ = 0;
+function frame() {
+  const dt = Math.min(clock.getDelta(), .05); t = clock.elapsedTime;
+  introT = Math.min(1, introT + dt/1.6);
+  const ease = 1 - Math.pow(1-introT, 3);
+  camera.position.set(0, -.5 + (1-ease)*.6, baseDist * (1 + (1-ease)*.35)); camera.lookAt(0, -.85, 0);
+
+  petting = Math.max(0, petting - dt); startle = Math.max(0, startle - dt*1.8);
+  grumpy = Math.max(0, grumpy - dt); thrash = Math.max(0, thrash - dt); wide = Math.max(0, wide - dt);
+  const busy = toyKind || eating >= 0 || cupT >= 0;
+  if (!petting && eating < 0) mood = Math.max(0, mood - dt * (mood > 85 ? 5 : inBox ? 4 : 7));
+  if (mood > 85) { if (t - wasHappy > 1) unlock('purr'); wasHappy = t; }
+  if (treatReset && t > treatReset) { treats = 0; treatReset = 0; }
+  if (!asleep && t - lastTouch > (night ? 25 : 40) && !busy && yawnT < 0) { asleep = true; mood = 0; }
+
+  /* бытовые дела, когда никто не трогает */
+  if (!asleep && !busy && t - lastTouch > 6 && t > nextIdle && yawnT < 0) {
+    nextIdle = t + 6 + Math.random()*7;
+    const r = Math.random();
+    if (r < .38) startYawn();
+    else if (r < .7) { idleLook.set((Math.random()-.5)*1.4, (Math.random()-.4)*.5); idleLookUntil = t + 2.2; }
+    else if (t - lastTouch > 13) meow(pick(['Мяу. Это не просьба. Это претензия.','Мя. Где внимание?','Мрняу. Я жду.']));
+    else earFlick[Math.random() < .5 ? 0 : 1] = 1;
+  }
+
+  /* зевок и мяу открывают пасть */
+  let open = 0;
+  if (yawnT >= 0) { yawnT += dt; const k = yawnT/2.1; open = Math.pow(Math.sin(Math.PI*clamp(k,0,1)), .6); if (yawnT > .6 && yawnT - dt <= .6) unlock('yawn'); if (k >= 1) yawnT = -1; }
+  if (meowT >= 0) { meowT += dt; open = Math.max(open, Math.sin(Math.PI*clamp(meowT/.9,0,1))*.55); if (meowT > .9) meowT = -1; }
+  maw.visible = open > .03; maw.scale.set(.55 + .45*open, Math.max(.01, open), 1);
+  const yawning = yawnT > .25 && yawnT < 1.8;
+
+  const calm = grumpy ? 0 : smooth(8, 85, mood), closed = asleep || yawning || (mood > 85 && !grumpy && nipT < 0);
+
+  /* еда */
+  let munch = 0;
+  if (eating >= 0) {
+    eating += dt;
+    const T = foodKind, fall = Math.min(1, eating/.45);
+    if (T.special === 'cuke') {
+      const f2 = Math.min(1, eating/.5);
+      food.position.set(lerp(.3, 1.0, f2), lerp(1.2, -2.55, f2*f2), 1.5);
+      food.rotation.z = lerp(1.2, .1, f2);
+      if (eating > .5 && cukeT < 0) {
+        cukeT = 0; jumpT = 0; startle = 1; wide = 2.5; grumpy = 4; thrash = 2; mood = 0;
+        play('hiss'); buzz([50,30,80]); speak('ОГУРЕЦ. Зачем. За что.', 3); unlock('cucumber');
+      }
+      if (eating > 3.2) food.scale.setScalar(Math.max(0, 1 - (eating-3.2)/.5));
+      if (eating > 3.7) { eating = -1; food.visible = false; cukeT = -1; speak('Огурец ушёл. Доверие — нет.', 3); }
+    } else {
+      food.position.set(0, lerp(1.2, -1.28, fall*fall), 1.75);
+      food.rotation.z = Math.sin(eating*10)*.15 * (1-fall);
+      food.scale.setScalar(eating < .7 ? 1 : Math.max(0, 1 - (eating-.7)/1.0));
+      if (eating > .5) munch = Math.max(0, Math.sin((eating-.5)*16));
+      if (eating > .5 && eating - dt <= .5) play(T.special ? 'sniff' : 'crunch');
+      if (eating > 1.9) {
+        eating = -1; food.visible = false;
+        if (T.special === 'nip') { nipT = 0; play('trill'); unlock('catnip'); }
+        else {
+          mood = Math.min(100, mood + T.mood); play('trill'); speak(pick(T.lines));
+          unlock('treat'); eatenKinds.add(T.id); if (eatenKinds.size >= 5) unlock('allTreats');
+        }
+      }
+    }
+  }
+  if (nipT >= 0) {
+    nipT += dt; mood = 100; lastTouch = t;
+    if (t > nextSpark) { nextSpark = t + .22; pop(pick(['✧','✦','·','✧']), innerWidth*(.25 + Math.random()*.5), innerHeight*(.25 + Math.random()*.35)); }
+    if (nipT > 7) { nipT = -1; mood = 70; speak('Ничего не было. Это была не мята.', 3); }
+  }
+  dip += ((eating > .15 && foodKind && foodKind.special !== 'cuke' ? 1 : 0) - dip) * .12;
+
+  /* перо и лазер */
+  let hunt = 0, target = null;
+  if (toyKind === 1) {
+    toyVel.addScaledVector(V().subVectors(toyAt, toyPos), dt*60).multiplyScalar(Math.pow(.003, dt));
+    toyPos.addScaledVector(toyVel, dt);
+    toy.position.copy(toyPos).add(V(Math.sin(t*5)*.03, Math.sin(t*7)*.03, 0));
+    toy.rotation.z = clamp(-toyVel.x*.25, -1, 1) + Math.sin(t*4)*.12;
+    string.geometry.setFromPoints([toy.position, V(toy.position.x*.4, 3.8, 1.2)]);
+    hunt = 1; lastTouch = t; target = toy.position;
+    if (t > nextSwipe && Math.abs(toyPos.x) < 1.35 && toyPos.y < -1.15 && toyPos.y > -2.9) {
+      nextSwipe = t + 1.1 + Math.random()*.8;
+      const p = paws[toyPos.x < 0 ? 0 : 1]; p.swipe = .9; p.reach = clamp(toyPos.x - p.s*.33, -.8, .8);
+      if (Math.random() < .55) {
+        caught++; toyVel.set((Math.random()-.5)*14, 5+Math.random()*4, 0); play('thump'); buzz(15);
+        speak(`Поймал! Счёт: ${caught}`, 1.6); if (caught >= 5) unlock('feather');
+      }
+    }
+  } else if (toyKind === 2) {
+    hunt = 1; lastTouch = t;
+    laser.position.copy(laserAt).add(V(Math.sin(t*23)*.012, Math.sin(t*31)*.012, 0));
+    target = laser.position;
+    const l = cat.worldToLocal(laser.position.clone());
+    const near = l.y < -2.4 && Math.abs(l.x) < 1.6 && l.z > .3 && l.z < 2.8;
+    if (near && t > nextSwipe) {
+      if (!wiggleUntil) { wiggleUntil = t + .6; }
+      else if (t > wiggleUntil) {
+        wiggleUntil = 0; nextSwipe = t + 1.3 + Math.random()*.8; pounces++;
+        const p = paws[l.x < 0 ? 0 : 1]; p.swipe = .9; p.reach = clamp(l.x - p.s*.33, -.8, .8);
+        play('thump'); buzz(20);
+        speak(['Под лапой пусто.','Опять пусто. Как?!','Это заговор.','Точка неуловима. Симба в ярости.','Он почти её поймал. Почти.'][Math.min(pounces-1, 4)], 1.8);
+        if (pounces >= 3) unlock('laser');
+      }
+    } else if (!near) wiggleUntil = 0;
+  }
+
+  /* стакан */
+  let cupLook = 0;
+  if (cupT >= 0) {
+    cupT += dt;
+    if (cupT < 1.5) cupLook = 1;
+    else if (!cupPushed) {
+      cupLook = 2;
+      if (cupT - dt < 1.5) speak('…потом на стакан.', 1.4);
+      if (cupT > 2.7) { const p = paws[1]; if (p.swipe <= 0) { p.swipe = .9; p.reach = .75; } }
+      if (cupT > 3.0) { cupPushed = true; cupVel.set(1.9, 0, .15); }
+    } else {
+      cupLook = cupCrash ? 0 : 2;
+      cup.position.addScaledVector(cupVel, dt);
+      cup.rotation.z = Math.max(-1.5, cup.rotation.z - dt*5);
+      if (cup.position.x > 1.9) cupVel.y -= 14*dt;
+      if (cup.visible && cup.position.y < -6.5) { cup.visible = false; play('crash'); buzz([30,20,60]); speak('Ой.', 1.2); cupCrash = t; }
+      if (cupCrash && t - cupCrash > 1.2) {
+        cupT = -1; mood = Math.min(100, mood + 20);
+        speak('Стакан был лишний. Теперь всё правильно.', 3.2); unlock('cup');
+      }
+    }
+  }
+
+  /* коробка */
+  let hop = 0;
+  if (boxT >= 0) {
+    boxT += dt;
+    const k = clamp(boxT/.45, 0, 1);
+    const s = inBox ? 1 + 2.7*Math.pow(k-1,3) + 1.7*Math.pow(k-1,2) : 1 - k;
+    box.scale.set(1, Math.max(.001, s), 1); box.position.y = -2.74*(1 - s); box.visible = s > .02 || inBox;
+    hop = Math.sin(Math.PI*clamp((boxT-.05)/.55, 0, 1)) * .55;
+    if (boxT > .7) { if (!inBox) box.visible = false; boxT = -1; }
+  }
+  if (jumpT >= 0) { jumpT += dt; hop += Math.sin(Math.PI*clamp(jumpT/.75, 0, 1))*1.1; if (jumpT > .75) jumpT = -1; }
+
+  /* веки и зрачки */
+  const blink = t > nextBlink && t < nextBlink + .12;
+  if (t > nextBlink + .12) nextBlink = t + 2.5 + Math.random()*4;
+  const alert = wide > 0 || startle > .3 || hunt || nipT >= 0 || (eating >= 0 && eating < .5) || (cupCrash && t - cupCrash < .5);
+  const smug = cupLook === 1;
+  const wantH = closed || blink ? -.3 : alert ? .17 : smug ? .0 : lerp(.065, .02, calm);
+  const wantK = closed || blink ? 0 : alert ? .1 : grumpy || smug ? .62 : lerp(.46, .05, calm);
+  const speed = blink ? 1 : .2; lidH += (wantH - lidH)*speed; lidK += (wantK - lidK)*speed;
+  const shutNow = closed && lidH < -.2;
+  const key = lidH.toFixed(3) + lidK.toFixed(3) + shutNow;
+  if (key !== lidKey) { lidKey = key; setLids(lidH, lidK, shutNow); }
+
+  /* куда смотрит */
+  let gx = 0, gy = 0, lx = 0;
+  if (!target && cukeT >= 0 && food) target = food.position;
+  if (target) {
+    const l = cat.worldToLocal(target.clone());
+    gx = clamp(Math.atan2(l.x, Math.max(.5, l.z - .35))*.8, -.6, .6);
+    gy = clamp(Math.atan2(.05 - l.y, Math.max(.6, l.z - .35))*.45, -.3, .45);
+    lx = clamp(l.x*.6, -1, 1);
+  } else if (cupLook === 1) { gx = 0; gy = -.04; }
+  else if (cupLook === 2) { gx = .55; gy = .35; lx = 1; }
+  else if (t - lastLook < 3) { gx = clamp(look.x,-1,1)*.24; gy = clamp(-look.y,-1,1)*.1; lx = clamp(look.x,-1,1); }
+  else if (t < idleLookUntil) { gx = idleLook.x*.4; gy = idleLook.y*.3; lx = idleLook.x; }
+  for (const e of eyes) {
+    const w = nipT >= 0 ? 1.6 : hunt || eating >= 0 ? 1.4 : grumpy || smug ? .38 : lerp(.68, 1.1, calm);
+    e.pupil.scale.x += (w - e.pupil.scale.x)*.15;
+    e.pupil.scale.y += ((hunt || eating >= 0 ? 1.28 : 1.1) - e.pupil.scale.y)*.15;
+    e.pupil.position.x += ((lx - e.s*.05)*.04 - e.pupil.position.x)*.15;
+  }
+
+  /* поза */
+  const breathe = Math.sin(t * (asleep ? 1.2 : 2.1));
+  body.scale.set(1 + breathe*.006, 1, 1 + breathe*.014);
+  const lunge = Math.max(...paws.map(p => p.swipe > 0 && p.swipe < 1 ? Math.sin(p.swipe*Math.PI) : 0)) * (toyKind === 2 ? 1 : .3);
+  pose.position.set(0, hop + lunge*.08, lunge*.28);
+  pose.rotation.y = wiggleUntil ? Math.sin(t*30)*.045 : 0;
+  head.position.y = .05 + breathe*.012 - dip*.42 - munch*.05 - (asleep ? .16 : 0);
+  head.position.z = .35 + dip*.35 - Math.sin(startle*Math.PI)*.18;
+  head.rotation.y += (gx - head.rotation.y) * .09;
+  head.rotation.x += (gy - calm*.1 + dip*.35 + (asleep ? .2 : 0) - open*.35 - Math.sin(startle*Math.PI)*.25 - head.rotation.x) * .12;
+  const tilt = petting ? Math.sin(t*3)*.05 + calm*.14 * (petZone === 'chin' ? -.3 : 1) : asleep ? .12 : 0;
+  head.rotation.z += (tilt + Math.sin(startle*18)*startle*.1 + (nipT >= 0 ? Math.sin(t*3.5)*.22 : 0) - head.rotation.z) * .1;
+  mouth.scale.y = 1 + munch*.12;
+  tongue.visible = closed && !asleep && !yawning && petZone === 'chin' && petting > 0;
+  whisk.rotation.x = munch*.04 - open*.08; nose.position.y = -.27 + Math.sin(t*30)*startle*.012;
+
+  ears.forEach(({ear,s,z}, i) => {
+    earFlick[i] = Math.max(0, earFlick[i] - dt*1.4);
+    const idle = s > 0 ? Math.max(0, Math.sin(t*1.7))**40 * .2 : 0;
+    const forward = hunt ? -.15 : 0;
+    ear.rotation.z = z - s * ((grumpy ? .42 : (1-calm)*.1) + idle + forward + open*.15 + Math.sin(earFlick[i]*25)*earFlick[i]*.3);
+  });
+  for (const p of paws) {
+    p.swipe = Math.max(0, p.swipe - dt*1.6);
+    const k = Math.sin(Math.min(1, p.swipe)*Math.PI*(p.swipe > 1 ? .5 : 1));
+    p.arm.rotation.x = -k*.85; p.arm.rotation.z = k*p.reach*.45;
+  }
+  const swing = thrash ? Math.sin(t*16)*.28 : hunt ? Math.sin(t*(wiggleUntil ? 14 : 9))*.13 : petting ? Math.sin(t*3)*.1 : asleep ? 0 : Math.sin(t*5)*.08*Math.max(0, Math.sin(t*.7));
+  tail.rotation.y = swing; tail.rotation.x = thrash ? -Math.abs(Math.sin(t*11))*.12 : 0;
+  cat.rotation.y += (yaw - cat.rotation.y) * .12;
+
+  /* снег / пылинки */
+  const mp = motes.geometry.attributes.position, sp = motes.userData.sp;
+  for (let i = 0; i < sp.length; i++) {
+    let y = mp.getY(i) + (night ? -sp[i] : sp[i]*.15) * dt, x = mp.getX(i) + Math.sin(t*.6 + i)*dt*.12;
+    if (y < -6) y = 4.5; if (y > 4.5) y = -6;
+    mp.setXY(i, x, y);
+  }
+  mp.needsUpdate = true;
+
+  if (asleep && t > nextZ) { nextZ = t + 1.6; pop('z', innerWidth*.62 + Math.random()*20, innerHeight*.3); }
+  const purring = asleep ? .12 : !grumpy && mood > 28 && eating < 0 && !yawning ? (.25 + .75*calm) * (petting ? 1 : .7) : inBox ? .15 : 0;
+  if (purrGain) purrGain.gain.setTargetAtTime(purring, audio.currentTime, purring ? .35 : .15);
+  if (purring > .4 && petting && t > nextBuzz) { nextBuzz = t + .45; buzz([10,30,10,30,10,30,10]); }
+
+  let text = night ? 'Ночь. Симба бдит. Осуждающе.' : 'Симба смотрит. Осуждающе.';
+  if (asleep) text = 'Симба спит. Злость на паузе.';
+  else if (t < say.until) text = say.text;
+  else if (nipT >= 0) text = nipT < 2.5 ? 'Мята. Симба в другом измерении.' : nipT < 5 ? 'Он видит звуки. Слышит цвета.' : 'Возвращается в реальность…';
+  else if (yawning) text = 'Зевает. Ему с тобой скучно. Или нет.';
+  else if (toyKind === 1) text = caught ? `Поймано: ${caught}` : 'Цель замечена.';
+  else if (toyKind === 2) text = wiggleUntil ? 'Попа виляет. Сейчас будет прыжок.' : 'Точка. Где точка. ТОЧКА.';
+  else if (closed) text = 'Симба доволен. Никому не говори.';
+  else if (t - wasHappy < 6 && !petting) text = 'Ничего не было. Тебе показалось.';
+  else if (mood > 60) text = 'Злость заканчивается…';
+  else if (mood > 28) text = 'мрр… это ничего не значит';
+  else if (inBox) text = 'Симба в коробке. Это его коробка.';
+  else if (mood > 3) text = 'Симба терпит.';
+  if (statusEl.textContent !== text) statusEl.textContent = text;
+  fill.style.width = mood + '%';
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(frame);
+
+/* для отладки из консоли */
+window.simba = {
+  setMood(m, hold = 5) { mood = m; petting = hold; lastTouch = t; asleep = false; },
+  setYaw(a) { yaw = a; }, sleep() { lastTouch = -999; }, yawn: startYawn, meow: () => meow('Мяу.'),
+  zoneAt(x, y) { return hit({clientX:x, clientY:y}); },
+  laser(x, y, z) { laserAt.set(x, y, z); }, state() { return {mood, asleep, inBox, cupT, toyKind, pounces, found:[...found]}; },
+  reset() { localStorage.removeItem('simba-found'); location.reload(); },
+  samples() { return Object.fromEntries(Object.entries(SAMPLES).map(([k,b]) => [k, +b.duration.toFixed(2)])); },
+  voiceStats() { const o = {}; for (const k in VOICES) { const d = VOICES[k].getChannelData(0); let z = 0; for (let i = 1; i < d.length; i++) if ((d[i] > 0) !== (d[i-1] > 0)) z++; o[k] = Math.round(z / (d.length / VOICES[k].sampleRate)); } return o; }
+};
+</script>
+</body>
+</html>
